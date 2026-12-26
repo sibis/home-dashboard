@@ -98,6 +98,7 @@ class CalendarService extends BaseService {
 
     // Events keyed by title + start time so the same event on several calendars is kept once
     const eventMap = new Map();
+    const errors = [];
     for (const calId of calendarIds) {
       try {
         const res = await calendar.events.list({
@@ -131,9 +132,14 @@ class CalendarService extends BaseService {
           }
         }
       } catch (e) {
+        errors.push(e);
         logger.warn?.(`[Calendar] Failed to fetch events for ${calId}: ${e.message}`);
       }
     }
+
+    // If every calendar failed (e.g. expired token), throw so the last good events are kept
+    // instead of caching an empty list
+    if (errors.length === calendarIds.length) throw errors[0];
 
     // Events on only one calendar get that calendar's first letter, e.g. "Coffee (s)".
     // Events shared across calendars are shown once with no tag.
